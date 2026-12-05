@@ -2,6 +2,13 @@
 
 All notable changes to this project are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.1.1] - 2026-12-05
+
+### Fixed
+- Battery drain: the system wallpaper picker's preview kept looping the morph at 60 fps after the
+  picker was left in the background, screen off included. The preview loop now runs only while
+  it is visible.
+
 ## [1.1.0] - 2026-12-05
 
 ### Added
@@ -36,5 +43,6 @@ First public release.
 - System wallpaper colours for Material You.
 - Android 8.0+ support with version-checked fallbacks for newer APIs.
 
+[1.1.1]: https://github.com/Shashtwat/nothing-atmosphere-wallpaper/releases/tag/v1.1.1
 [1.1.0]: https://github.com/Shashtwat/nothing-atmosphere-wallpaper/releases/tag/v1.1.0
 [1.0.0]: https://github.com/Shashtwat/nothing-atmosphere-wallpaper/releases/tag/v1.0.0

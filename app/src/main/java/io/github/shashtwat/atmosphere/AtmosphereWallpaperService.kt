@@ -149,8 +149,11 @@ class AtmosphereWallpaperService : GLWallpaperService() {
             }
 
             dispatch(LockEvent.Created(!isPreview && keyguardManager.isKeyguardLocked))
-            // The system apply screen's preview loops: photo, unlock morph, settled effect, again.
-            if (isPreview) { renderer.setLocked(false, animate = false); renderer.startMorphLoop() }
+            // The system apply screen's preview loops (photo, unlock morph, settled effect, again),
+            // but only while shown: onVisibilityChanged starts it. Pickers create preview engines
+            // hidden and can keep them alive in the background, so a loop started here would
+            // redraw at 60 fps forever, screen off included.
+            if (isPreview) renderer.setLocked(false, animate = false)
         }
 
         override fun onCommand(
@@ -169,6 +172,8 @@ class AtmosphereWallpaperService : GLWallpaperService() {
         override fun onVisibilityChanged(visible: Boolean) {
             if (!visible) {
                 handler.removeCallbacks(unlockPoll)
+                // The preview loop never ends on its own; nobody is watching, so stop it now.
+                if (isPreview) { renderer.stopMorphLoop(); renderer.settleNow() }
                 dispatch(LockEvent.BecameInvisible)
             }
             super.onVisibilityChanged(visible)
