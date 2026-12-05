@@ -1,5 +1,13 @@
 package io.github.shashtwat.atmosphere.ui
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -25,7 +33,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,6 +45,9 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +58,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.shashtwat.atmosphere.R
@@ -92,19 +108,54 @@ fun NothingTheme(content: @Composable () -> Unit) {
     }
 }
 
+/** Opens a popup just under its anchor, shifted left to stay on screen. */
+private object BelowAnchor : PopupPositionProvider {
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) =
+        IntOffset(
+            (anchorBounds.left - popupContentSize.width / 2).coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)),
+            anchorBounds.bottom,
+        )
+}
+
 /** Medium top app bar: back arrow row (48 dp) + NType 82 headline 28 sp. */
 @Composable
-fun NtTopBar(title: String, onBack: (() -> Unit)? = null) {
+fun NtTopBar(title: String, onBack: (() -> Unit)? = null, info: String? = null, bottomPadding: Dp = 16.dp, action: (@Composable () -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Box(Modifier.height(48.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.CenterStart) {
             if (onBack != null) Box(
                 Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onBack), contentAlignment = Alignment.Center,
             ) { Image(painterResource(R.drawable.nt_back_arrow), "Back", Modifier.size(24.dp), colorFilter = ColorFilter.tint(nt.iconPrimary)) }
         }
-        Text(
-            title, fontFamily = Nt.NType, fontSize = 28.sp, color = nt.textPrimary, maxLines = 2,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp).heightIn(min = 48.dp),
-        )
+        var showInfo by remember { mutableStateOf(false) }
+        Row(
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, bottom = bottomPadding).heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, fontFamily = Nt.NType, fontSize = 28.sp, color = nt.textPrimary, maxLines = 2)
+            if (info != null) Box(
+                Modifier.size(32.dp).clip(CircleShape).clickable { showInfo = !showInfo },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (showInfo) Icons.Filled.Info else Icons.Outlined.Info, "About",
+                    Modifier.size(20.dp), tint = if (showInfo) nt.iconPrimary else nt.iconTertiary,
+                )
+                // Floats over the page instead of pushing it down; any tap outside closes it.
+                if (showInfo) Popup(
+                    popupPositionProvider = BelowAnchor,
+                    onDismissRequest = { showInfo = false },
+                    properties = PopupProperties(focusable = true),
+                ) {
+                    Text(
+                        info, fontSize = 13.sp, color = nt.textSecondary,
+                        modifier = Modifier.padding(horizontal = 20.dp).widthIn(max = 300.dp)
+                            .clip(RoundedCornerShape(16.dp)).background(nt.surfaceOnPrimary)
+                            .border(1.dp, nt.border, RoundedCornerShape(16.dp)).padding(14.dp),
+                    )
+                }
+            }
+            if (action != null) { Spacer(Modifier.weight(1f)); action() }
+        }
     }
 }
 

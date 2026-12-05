@@ -27,15 +27,16 @@ and shape movement. See [How it works](docs/HOW_IT_WORKS.md) for details.
 
 1. Download [NothingAtmosphere.apk](https://github.com/Shashtwat/nothing-atmosphere-wallpaper/releases/latest/download/NothingAtmosphere.apk) and open it.
    Allow installing unknown apps if Android asks.
-2. Open **Nothing Atmosphere**, choose a photo and tap **Apply**.
-3. Select **Home screen and lock screen**.
+2. Open **Nothing Atmosphere**, tap a photo to preview it, then tap **Apply**.
+3. The first time, select **Home screen and lock screen**. After that, Apply switches the photo instantly.
 
 Applying it to both screens is what lets the effect start as soon as you unlock.
 
 ## Features
 
 - Pick a single image, or browse a folder of wallpapers (default: `Pictures/Wallpapers`).
-- Preview the unlock before applying.
+- Preview the unlock full screen before applying.
+- Share any photo from your gallery to Nothing Atmosphere to preview and apply it.
 - A new shape layout on every unlock.
 - Wallpaper colours are shared with Android for Material You theming.
 - Draws only during the 3-second animation, then stays still.

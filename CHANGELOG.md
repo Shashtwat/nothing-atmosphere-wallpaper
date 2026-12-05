@@ -2,6 +2,23 @@
 
 All notable changes to this project are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-05
+
+### Added
+- Share target: share any image from a gallery to open it straight in the preview.
+- First-launch welcome screen with a live preview, a guided pick and a Skip option.
+- Full-screen preview page: tap a photo to see the unlock morph large, then Apply.
+
+### Changed
+- Apply changes the photo instantly when Atmosphere is already the wallpaper; Android's confirm
+  screen only appears the first time.
+- Grid fills the main screen. "Choose folder" moved into the title row; the folder title is gone.
+- The current wallpaper is marked in the grid with a ring and a check.
+- The sticky bottom bar has a hairline top border.
+
+### Fixed
+- Applying a wallpaper no longer scrolls the grid back to the top.
+
 ## [1.0.0] - 2026-11-10
 
 First public release.
@@ -19,4 +36,5 @@ First public release.
 - System wallpaper colours for Material You.
 - Android 8.0+ support with version-checked fallbacks for newer APIs.
 
+[1.1.0]: https://github.com/Shashtwat/nothing-atmosphere-wallpaper/releases/tag/v1.1.0
 [1.0.0]: https://github.com/Shashtwat/nothing-atmosphere-wallpaper/releases/tag/v1.0.0

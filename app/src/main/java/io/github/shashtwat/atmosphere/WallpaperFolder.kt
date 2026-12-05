@@ -1,5 +1,18 @@
 package io.github.shashtwat.atmosphere
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
 import android.Manifest
 import android.content.ContentUris
 import android.content.Context
@@ -116,26 +129,36 @@ object WallpaperFolder {
     }
 }
 
+/**
+ * Last listing, kept for the life of the process. Applying a wallpaper re-themes the system and
+ * recreates this screen; starting from an empty grid made the page collapse and the scroll snap
+ * back to the top. Starting from the last listing keeps the page its full height.
+ */
+private var cachedImages: Pair<Any?, List<Uri>>? = null
+
+/** "Choose folder +", for the top bar. Calls [onChosen] once a new folder is saved. */
+@Composable
+fun ChooseFolderButton(onChosen: () -> Unit) {
+    val ctx = LocalContext.current
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) { WallpaperFolder.setTree(ctx, uri); onChosen() }
+    }
+    Row(
+        Modifier.clip(RoundedCornerShape(50)).clickable { pickFolder.launch(null) }.padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Choose folder", fontSize = 14.sp, color = nt.textSecondary)
+        Icon(Icons.Filled.Add, null, Modifier.padding(start = 4.dp).size(18.dp), tint = nt.textSecondary)
+    }
+}
+
 /** Grid of the chosen folder (or Pictures/Wallpapers); tapping a photo selects it. */
 @Composable
-fun WallpaperGrid(selected: Uri?, enabled: Boolean, onPick: (Uri) -> Unit) {
+fun WallpaperGrid(selected: Uri?, applied: Uri?, enabled: Boolean, folderKey: Int = 0, onPick: (Uri) -> Unit) {
     val ctx = LocalContext.current
-    var tree by remember { mutableStateOf(WallpaperFolder.tree(ctx)) }
+    val tree = remember(folderKey) { WallpaperFolder.tree(ctx) }
     var granted by remember { mutableStateOf(WallpaperFolder.granted(ctx)) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
-    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) { WallpaperFolder.setTree(ctx, uri); tree = WallpaperFolder.tree(ctx) }
-    }
-    val folderName = remember(tree) { WallpaperFolder.name(ctx) }
-    Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 24.dp, bottom = 8.dp),
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-    ) {
-        Text(folderName, fontSize = 15.sp, color = nt.textPrimary, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Text("Choose folder", fontSize = 14.sp, color = nt.textSecondary,
-            modifier = Modifier.clip(RoundedCornerShape(50)).clickable { pickFolder.launch(null) }.padding(horizontal = 12.dp, vertical = 8.dp))
-    }
     val t = tree
     if (t == null && !granted) {
         Column(Modifier.padding(horizontal = 16.dp)) {
@@ -144,17 +167,17 @@ fun WallpaperGrid(selected: Uri?, enabled: Boolean, onPick: (Uri) -> Unit) {
         NtFooter("Or choose any folder above.")
         return
     }
-    val images by produceState<List<Uri>?>(null, t, granted) {
+    val images by produceState(cachedImages?.takeIf { it.first == t }?.second, t, granted) {
         value = withContext(Dispatchers.IO) {
             runCatching { if (t != null) WallpaperFolder.treeImages(ctx, t) else WallpaperFolder.images(ctx) }.getOrDefault(emptyList())
-        }
+        }.also { cachedImages = t to it }
     }
     val list = images ?: return
     if (list.isEmpty()) { NtFooter("No images in this folder."); return }
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (row in list.chunked(3)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (uri in row) Thumb(uri, uri == selected, Modifier.weight(1f)) { if (enabled) onPick(uri) }
+                for (uri in row) Thumb(uri, uri == selected, uri == applied, Modifier.weight(1f)) { if (enabled) onPick(uri) }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
@@ -162,7 +185,7 @@ fun WallpaperGrid(selected: Uri?, enabled: Boolean, onPick: (Uri) -> Unit) {
 }
 
 @Composable
-private fun Thumb(uri: Uri, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun Thumb(uri: Uri, selected: Boolean, applied: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val ctx = LocalContext.current
     val bmp by produceState<Bitmap?>(null, uri) {
         value = withContext(Dispatchers.IO) {
@@ -175,12 +198,25 @@ private fun Thumb(uri: Uri, selected: Boolean, modifier: Modifier, onClick: () -
                 }.getOrNull()
         }
     }
-    val shape = RoundedCornerShape(12.dp)
+    // Selected: lifts out of the grid with a ring and a check; the rest step back.
+    val scale by animateFloatAsState(if (selected) 1f else 0.94f, tween(220, easing = FastOutSlowInEasing), label = "thumbScale")
+    val ring by animateDpAsState(if (selected) 2.5.dp else 0.dp, tween(220), label = "thumbRing")
+    val outer = RoundedCornerShape(16.dp)
+    val inner = RoundedCornerShape(12.dp)
     Box(
-        modifier.aspectRatio(9f / 19.5f).clip(shape).background(nt.surfaceTertiary)
-            .then(if (selected) Modifier.border(3.dp, nt.iconPrimary, shape) else Modifier)
-            .clickable(onClick = onClick),
+        modifier.aspectRatio(9f / 19.5f).graphicsLayer { scaleX = scale; scaleY = scale }
+            .border(ring, nt.textPrimary, outer).padding(if (selected) 5.dp else 0.dp)
+            .clip(inner).background(nt.surfaceTertiary).clickable(onClick = onClick),
     ) {
         bmp?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        if (selected) Box(
+            Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp).clip(CircleShape).background(nt.textPrimary),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Filled.Check, "Selected", Modifier.size(14.dp), tint = nt.iconInverted) }
+        if (applied) Text(
+            "Current", fontSize = 10.sp, color = Color.White,
+            modifier = Modifier.align(Alignment.BottomStart).padding(6.dp).clip(RoundedCornerShape(50))
+                .background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 7.dp, vertical = 2.dp),
+        )
     }
 }
